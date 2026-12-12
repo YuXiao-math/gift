@@ -1,0 +1,1793 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>礼物摇摇机</title>
+  <style>
+    :root {
+      --bg-top: #fff7f3;
+      --bg-bottom: #fceee9;
+      --card-bg: #ffffff;
+      --machine-body: #ff9eb5;
+      --machine-body-dark: #f07b97;
+      --machine-accent: #ffe08a;
+      --machine-cream: #fffaf5;
+      --text-main: #4a353b;
+      --text-sub: #8f7279;
+      --shadow-soft: 0 14px 36px rgba(185, 110, 130, 0.16);
+      --radius-lg: 28px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+      color: var(--text-main);
+      background: linear-gradient(165deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+      overflow-x: hidden;
+      touch-action: manipulation;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      padding: max(14px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .top-right {
+      display: flex;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(240, 123, 151, 0.25);
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(8px);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+      box-shadow: 0 4px 12px rgba(185, 110, 130, 0.08);
+    }
+
+    .pill-btn:active {
+      transform: scale(0.95);
+    }
+
+    .pill-btn.active {
+      background: #ff8aa6;
+      border-color: #ff8aa6;
+      color: #fff;
+    }
+
+    .pill-btn.icon-only {
+      padding: 8px 11px;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-top: 2px;
+    }
+
+    .title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: var(--text-main);
+    }
+
+    .subtitle {
+      margin: 5px 0 0;
+      font-size: 13.5px;
+      color: var(--text-sub);
+    }
+
+    .status-banner {
+      display: none;
+      margin-top: 6px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #ff8aa6, #ffb38a);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 8px 20px rgba(255, 138, 166, 0.35);
+      animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .status-banner.show {
+      display: inline-block;
+    }
+
+    /* Gachapon Machine */
+    .machine-stage {
+      position: relative;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 6px;
+    }
+
+    .machine {
+      position: relative;
+      width: 280px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform-origin: bottom center;
+    }
+
+    .machine.shaking {
+      animation: machineShake 0.65s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    @keyframes machineShake {
+      0%   { transform: translate(0, 0) rotate(0deg); }
+      12%  { transform: translate(-7px, -4px) rotate(-3.5deg); }
+      26%  { transform: translate(8px, -2px) rotate(3.8deg); }
+      40%  { transform: translate(-8px, -5px) rotate(-3.2deg); }
+      54%  { transform: translate(7px, -2px) rotate(3deg); }
+      68%  { transform: translate(-5px, -3px) rotate(-2deg); }
+      82%  { transform: translate(4px, -1px) rotate(1.5deg); }
+      100% { transform: translate(0, 0) rotate(0deg); }
+    }
+
+    /* Cap */
+    .machine-cap {
+      width: 112px;
+      height: 22px;
+      background: linear-gradient(180deg, #ffb4c6 0%, #f07b97 100%);
+      border-radius: 16px 16px 6px 6px;
+      position: relative;
+      z-index: 3;
+      box-shadow: inset 0 4px 6px rgba(255, 255, 255, 0.55);
+    }
+
+    .machine-cap::after {
+      content: "";
+      position: absolute;
+      top: -9px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 26px;
+      height: 12px;
+      border-radius: 10px 10px 2px 2px;
+      background: #ffe08a;
+      box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.7);
+    }
+
+    /* Glass Dome */
+    .dome {
+      position: relative;
+      width: 242px;
+      height: 218px;
+      margin-top: -6px;
+      border-radius: 50% 50% 42% 42% / 52% 52% 44% 44%;
+      background: radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 246, 249, 0.65) 45%, rgba(246, 214, 224, 0.45) 100%);
+      border: 4px solid rgba(255, 255, 255, 0.92);
+      box-shadow:
+        inset 0 -14px 26px rgba(235, 160, 180, 0.25),
+        inset 8px 10px 22px rgba(255, 255, 255, 0.85),
+        0 10px 25px rgba(185, 110, 130, 0.14);
+      overflow: hidden;
+      z-index: 2;
+    }
+
+    /* Dome glass reflections */
+    .dome::before {
+      content: "";
+      position: absolute;
+      top: 18px;
+      left: 24px;
+      width: 44px;
+      height: 82px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.05));
+      transform: rotate(22deg);
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .dome::after {
+      content: "";
+      position: absolute;
+      top: 30px;
+      right: 26px;
+      width: 14px;
+      height: 32px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.65);
+      transform: rotate(-18deg);
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .balls-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+    }
+
+    .capsule-ball {
+      position: absolute;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      overflow: hidden;
+      box-shadow:
+        inset -5px -6px 10px rgba(0, 0, 0, 0.12),
+        inset 4px 5px 8px rgba(255, 255, 255, 0.65),
+        0 4px 8px rgba(130, 70, 90, 0.16);
+      will-change: transform;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .capsule-ball::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 50%;
+      background: rgba(255, 255, 255, 0.82);
+      border-top: 2px solid rgba(255, 255, 255, 0.95);
+    }
+
+    .capsule-ball::after {
+      content: "";
+      position: absolute;
+      top: 7px;
+      left: 10px;
+      width: 13px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.78);
+      transform: rotate(-25deg);
+    }
+
+    .dome-empty-tip {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: #b48a95;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      pointer-events: none;
+    }
+
+    .dome-empty-tip.show {
+      opacity: 1;
+    }
+
+    /* Machine Collar & Base */
+    .collar {
+      width: 214px;
+      height: 18px;
+      margin-top: -12px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #ffe8a3 0%, #f5c962 100%);
+      z-index: 3;
+      box-shadow: 0 4px 8px rgba(185, 110, 130, 0.15);
+    }
+
+    .machine-body {
+      position: relative;
+      width: 248px;
+      height: 148px;
+      margin-top: -4px;
+      border-radius: 26px 26px 36px 36px;
+      background: linear-gradient(180deg, #ffa9be 0%, #f27c98 100%);
+      box-shadow:
+        inset 0 6px 10px rgba(255, 255, 255, 0.4),
+        inset 0 -8px 14px rgba(190, 68, 98, 0.28),
+        var(--shadow-soft);
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 22px 18px;
+    }
+
+    /* Rotary Knob */
+    .knob-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .knob-plate {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      background: #fff7f9;
+      box-shadow:
+        inset 0 3px 7px rgba(185, 110, 130, 0.2),
+        0 4px 10px rgba(180, 60, 90, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .knob-handle {
+      width: 58px;
+      height: 18px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #ffe79e 0%, #f5be4f 100%);
+      box-shadow: 0 3px 6px rgba(165, 110, 20, 0.25);
+      transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative;
+    }
+
+    .knob-handle::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff8e2;
+    }
+
+    .knob-handle.spin {
+      transform: rotate(360deg);
+    }
+
+    .remain-tag {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #fff7f9;
+      background: rgba(155, 45, 75, 0.22);
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    /* Chute */
+    .chute-wrap {
+      position: relative;
+      width: 96px;
+      height: 92px;
+      border-radius: 20px;
+      background: #fff4f7;
+      box-shadow: inset 0 5px 10px rgba(175, 85, 110, 0.22);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 10px;
+      overflow: hidden;
+    }
+
+    .chute-hole {
+      position: absolute;
+      top: 10px;
+      width: 72px;
+      height: 52px;
+      border-radius: 14px 14px 20px 20px;
+      background: linear-gradient(180deg, #753949 0%, #9b5165 100%);
+      box-shadow: inset 0 6px 12px rgba(45, 15, 25, 0.45);
+    }
+
+    .dropped-capsule {
+      position: relative;
+      z-index: 4;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      opacity: 0;
+      transform: translateY(-48px) scale(0.75);
+      pointer-events: none;
+      cursor: pointer;
+      box-shadow:
+        inset -5px -6px 10px rgba(0, 0, 0, 0.14),
+        inset 4px 5px 8px rgba(255, 255, 255, 0.7),
+        0 0 18px rgba(255, 224, 138, 0.95);
+    }
+
+    .dropped-capsule::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 50%;
+      background: rgba(255, 255, 255, 0.88);
+      border-radius: 0 0 50px 50px;
+      border-top: 2px solid #fff;
+    }
+
+    .dropped-capsule.show {
+      opacity: 1;
+      pointer-events: auto;
+      animation: dropBounce 0.58s cubic-bezier(0.22, 1.25, 0.36, 1) forwards, capsulePulse 1.4s ease-in-out 0.6s infinite;
+    }
+
+    @keyframes dropBounce {
+      0%   { transform: translateY(-54px) scale(0.7); opacity: 0; }
+      55%  { transform: translateY(4px) scale(1.04); opacity: 1; }
+      78%  { transform: translateY(-6px) scale(0.98); opacity: 1; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    @keyframes capsulePulse {
+      0%, 100% { box-shadow: inset -5px -6px 10px rgba(0,0,0,0.14), inset 4px 5px 8px rgba(255,255,255,0.7), 0 0 12px rgba(255, 215, 110, 0.7); }
+      50%      { box-shadow: inset -5px -6px 10px rgba(0,0,0,0.14), inset 4px 5px 8px rgba(255,255,255,0.7), 0 0 24px rgba(255, 215, 110, 1); }
+    }
+
+    .machine-feet {
+      width: 210px;
+      display: flex;
+      justify-content: space-between;
+      margin-top: -6px;
+      z-index: 1;
+    }
+
+    .foot {
+      width: 44px;
+      height: 16px;
+      border-radius: 0 0 14px 14px;
+      background: #e16584;
+    }
+
+    /* Primary Shake Button */
+    .action-area {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .shake-btn {
+      width: 248px;
+      padding: 15px 24px;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #ff7e9d 0%, #ff9b85 100%);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(255, 126, 157, 0.36);
+      transition: transform 0.14s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+
+    .shake-btn:active:not(:disabled) {
+      transform: translateY(2px) scale(0.97);
+      box-shadow: 0 5px 14px rgba(255, 126, 157, 0.3);
+    }
+
+    .shake-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .shake-hint {
+      font-size: 12px;
+      color: var(--text-sub);
+      min-height: 18px;
+      text-align: center;
+    }
+
+    /* Shelf */
+    .shelf-card {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(255, 255, 255, 0.95);
+      border-radius: 24px;
+      padding: 14px 14px 16px;
+      box-shadow: 0 10px 28px rgba(185, 110, 130, 0.1);
+    }
+
+    .shelf-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding: 0 4px;
+    }
+
+    .shelf-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .shelf-count {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #e66b89;
+      background: #fff0f4;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .shelf-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .shelf-slot {
+      aspect-ratio: 1 / 1.08;
+      border-radius: 16px;
+      border: 1.5px dashed rgba(220, 165, 180, 0.55);
+      background: rgba(255, 247, 249, 0.7);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 4px;
+      transition: transform 0.18s ease, background 0.25s ease, border-color 0.25s ease;
+    }
+
+    .shelf-slot.unlocked {
+      border: 1.5px solid rgba(255, 158, 181, 0.45);
+      background: #ffffff;
+      box-shadow: 0 4px 12px rgba(215, 130, 150, 0.1);
+      cursor: pointer;
+    }
+
+    .shelf-slot.unlocked:active {
+      transform: scale(0.95);
+    }
+
+    .slot-q {
+      font-size: 20px;
+      font-weight: 800;
+      color: #dfc0c8;
+    }
+
+    .slot-icon {
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .slot-icon svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .slot-name {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-main);
+      text-align: center;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    /* Modal Backdrop */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(58, 34, 42, 0.52);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* 3D Flip Card */
+    .flip-scene {
+      width: 100%;
+      max-width: 340px;
+      perspective: 1200px;
+    }
+
+    .flip-card {
+      position: relative;
+      width: 100%;
+      min-height: 430px;
+      transform-style: preserve-3d;
+      -webkit-transform-style: preserve-3d;
+      transition: transform 0.72s cubic-bezier(0.34, 1.32, 0.64, 1);
+    }
+
+    .flip-card.flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 30px;
+      background: #ffffff;
+      padding: 24px 22px 22px;
+      box-shadow: 0 24px 50px rgba(45, 20, 30, 0.28);
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+    }
+
+    .card-back {
+      transform: rotateY(180deg);
+      background: linear-gradient(180deg, #ffffff 0%, #fff6f8 100%);
+    }
+
+    .card-badge {
+      font-size: 12px;
+      font-weight: 700;
+      color: #e66b89;
+      background: #fff0f4;
+      padding: 5px 14px;
+      border-radius: 999px;
+    }
+
+    .card-art {
+      width: 172px;
+      height: 172px;
+      border-radius: 26px;
+      background: radial-gradient(circle at 50% 45%, #fff9fb 0%, #fceef2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      margin: 10px 0 6px;
+      box-shadow: inset 0 2px 10px rgba(220, 150, 170, 0.14);
+    }
+
+    .card-art svg {
+      width: 100%;
+      height: 100%;
+      filter: drop-shadow(0 6px 10px rgba(120, 70, 85, 0.12));
+    }
+
+    .guess-title {
+      margin: 4px 0 0;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .hint-box {
+      width: 100%;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 12px;
+      border-radius: 14px;
+      background: #fff7ee;
+      color: #9e6a42;
+      font-size: 13px;
+      line-height: 1.45;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .hint-box.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .card-actions {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-top: 6px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 13px 18px;
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #ff7e9d 0%, #ff9b85 100%);
+      color: #fff;
+      font-size: 15.5px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 18px rgba(255, 126, 157, 0.3);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-ghost {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid #f5cfd9;
+      border-radius: 14px;
+      background: #fff;
+      color: #d66380;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-ghost:active {
+      background: #fff4f7;
+    }
+
+    .reveal-name {
+      margin: 6px 0 2px;
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      color: var(--text-main);
+    }
+
+    .reveal-sub {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-sub);
+    }
+
+    /* Confirm Dialog */
+    .confirm-box {
+      width: 100%;
+      max-width: 310px;
+      border-radius: 24px;
+      background: #fff;
+      padding: 22px 20px 18px;
+      text-align: center;
+      box-shadow: 0 20px 44px rgba(45, 20, 30, 0.25);
+    }
+
+    .confirm-box h3 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+
+    .confirm-box p {
+      margin: 0 0 18px;
+      font-size: 13.5px;
+      color: var(--text-sub);
+      line-height: 1.5;
+    }
+
+    .confirm-btns {
+      display: flex;
+      gap: 10px;
+    }
+
+    .confirm-btns button {
+      flex: 1;
+      padding: 11px;
+      border-radius: 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-cancel {
+      border: 1.5px solid #ebdce0;
+      background: #fff;
+      color: var(--text-sub);
+    }
+
+    .btn-danger {
+      border: none;
+      background: #ff6d8f;
+      color: #fff;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: max(64px, env(safe-area-inset-top) + 48px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(65, 42, 49, 0.9);
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 400;
+      white-space: nowrap;
+      max-width: 90vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.8); opacity: 0; }
+      to   { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+  <div id="toast" class="toast"></div>
+
+  <main class="app">
+    <div class="top-bar">
+      <button id="motionBtn" class="pill-btn" type="button">
+        <span>📱</span><span id="motionText">开启摇一摇</span>
+      </button>
+      <div class="top-right">
+        <button id="soundBtn" class="pill-btn icon-only" type="button" aria-label="音效开关">🔊</button>
+        <button id="resetBtn" class="pill-btn" type="button">重置</button>
+      </div>
+    </div>
+
+    <header class="header">
+      <h1 class="title">礼物摇摇机</h1>
+      <p class="subtitle">摇出一颗扭蛋，看图案猜猜是什么礼物吧</p>
+      <div id="completeBanner" class="status-banner">7 个礼物全部集齐啦！</div>
+    </header>
+
+    <section class="machine-stage">
+      <div id="machine" class="machine">
+        <div class="machine-cap"></div>
+        <div class="dome">
+          <div id="ballsLayer" class="balls-layer"></div>
+          <div id="domeEmptyTip" class="dome-empty-tip">全部摇完啦 ✨</div>
+        </div>
+        <div class="collar"></div>
+        <div class="machine-body">
+          <div class="knob-wrap">
+            <div id="knobPlate" class="knob-plate" title="点击旋钮摇一摇">
+              <div id="knobHandle" class="knob-handle"></div>
+            </div>
+            <span id="remainTag" class="remain-tag">剩余 7 颗</span>
+          </div>
+          <div class="chute-wrap">
+            <div class="chute-hole"></div>
+            <div id="droppedCapsule" class="dropped-capsule" title="点击打开扭蛋"></div>
+          </div>
+        </div>
+        <div class="machine-feet">
+          <div class="foot"></div>
+          <div class="foot"></div>
+        </div>
+      </div>
+
+      <div class="action-area">
+        <button id="shakeBtn" class="shake-btn" type="button">摇一摇出扭蛋</button>
+        <div id="shakeHint" class="shake-hint">点击按钮、旋钮，或开启左上角后晃动手机</div>
+      </div>
+    </section>
+
+    <section class="shelf-card">
+      <div class="shelf-head">
+        <span class="shelf-title">礼物陈列架</span>
+        <span id="shelfCount" class="shelf-count">0 / 7</span>
+      </div>
+      <div id="shelfGrid" class="shelf-grid"></div>
+    </section>
+  </main>
+
+  <!-- Gift Guess / Reveal Modal -->
+  <div id="giftModal" class="modal-backdrop" aria-hidden="true">
+    <div class="flip-scene">
+      <div id="flipCard" class="flip-card">
+        <!-- Front: Guess -->
+        <div class="card-face card-front">
+          <span class="card-badge">神秘扭蛋已打开</span>
+          <div id="frontArt" class="card-art"></div>
+          <h2 class="guess-title">猜猜这是什么礼物？</h2>
+          <div id="hintBox" class="hint-box"></div>
+          <div class="card-actions">
+            <button id="hintBtn" class="btn-ghost" type="button">给点小提示</button>
+            <button id="revealBtn" class="btn-primary" type="button">猜好啦，揭晓答案</button>
+          </div>
+        </div>
+
+        <!-- Back: Reveal -->
+        <div class="card-face card-back">
+          <span class="card-badge">答案揭晓</span>
+          <div id="backArt" class="card-art"></div>
+          <div>
+            <h2 id="revealName" class="reveal-name"></h2>
+            <p class="reveal-sub">猜对了吗？</p>
+          </div>
+          <div class="card-actions">
+            <button id="collectBtn" class="btn-primary" type="button">收进陈列架</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset Confirm Modal -->
+  <div id="resetModal" class="modal-backdrop" aria-hidden="true">
+    <div class="confirm-box">
+      <h3>重置摇摇机？</h3>
+      <p>会清空当前已摇出的记录，把 7 颗扭蛋重新放回机器里，方便重新开始。</p>
+      <div class="confirm-btns">
+        <button id="cancelResetBtn" class="btn-cancel" type="button">先不重置</button>
+        <button id="confirmResetBtn" class="btn-danger" type="button">确认重置</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "gift_gachapon_state_v2";
+
+      const GIFTS = [
+        {
+          id: "ccd",
+          name: "CCD",
+          color: "#a7d8ff",
+          hint: "小小一台装进口袋，咔嚓一下定格好看的瞬间。",
+          svg: `
+            <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="ccdBody" x1="16" y1="30" x2="104" y2="94" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#FFFFFF"/>
+                  <stop offset="0.55" stop-color="#ECEFF4"/>
+                  <stop offset="1" stop-color="#D7DDE7"/>
+                </linearGradient>
+                <linearGradient id="ccdLens" x1="48" y1="44" x2="88" y2="84" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#4A5568"/>
+                  <stop offset="1" stop-color="#1E2430"/>
+                </linearGradient>
+              </defs>
+              <rect x="24" y="25" width="18" height="8" rx="4" fill="#CBD3DF"/>
+              <rect x="78" y="26" width="14" height="7" rx="3.5" fill="#9AA5B8"/>
+              <rect x="14" y="32" width="92" height="62" rx="15" fill="url(#ccdBody)" stroke="#B7C0CE" stroke-width="2.5"/>
+              <rect x="14" y="47" width="92" height="32" fill="#F7F9FC" opacity="0.72"/>
+              <rect x="23" y="40" width="20" height="10" rx="4" fill="#FFFDF5" stroke="#B7C0CE" stroke-width="2"/>
+              <rect x="26" y="42.5" width="14" height="5" rx="2" fill="#FBE6A2"/>
+              <circle cx="48" cy="45" r="3" fill="#FF7C98"/>
+              <rect x="23" y="57" width="18" height="27" rx="6" fill="#E3E8F0"/>
+              <circle cx="69" cy="64" r="23" fill="#DDE3EC" stroke="#AEB8C7" stroke-width="2.5"/>
+              <circle cx="69" cy="64" r="18" fill="url(#ccdLens)"/>
+              <circle cx="69" cy="64" r="11.5" fill="#2A3447" stroke="#6B7C96" stroke-width="1.8"/>
+              <circle cx="69" cy="64" r="6" fill="#141923"/>
+              <circle cx="64.5" cy="59.5" r="3" fill="#FFFFFF" opacity="0.88"/>
+              <circle cx="73.5" cy="68.5" r="1.6" fill="#89C4FF" opacity="0.85"/>
+              <circle cx="96" cy="43" r="2.2" fill="#9AA5B8"/>
+            </svg>`
+        },
+        {
+          id: "shoes",
+          name: "羽毛球鞋",
+          color: "#9be7c4",
+          hint: "去球场跑动、急停、起跳都会更稳更轻盈。",
+          svg: `
+            <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M18 78C18 68 24 51 31 44C34 41 39 42 42 46C46 52 54 54 61 48C64 45 68 45 71 49C77 56 89 61 99 65C105 67 108 73 107 79L105 84H19L18 78Z" fill="#FFFFFF" stroke="#6E8299" stroke-width="2.5" stroke-linejoin="round"/>
+              <path d="M22 76C35 73 56 75 73 66C81 62 88 61 98 65C104 68 107 72 106 79H21L22 76Z" fill="#7FD8BE"/>
+              <path d="M29 53C34 57 42 62 54 62C63 62 72 57 78 53" stroke="#FF8BA7" stroke-width="4" stroke-linecap="round"/>
+              <path d="M17 82H107C108 87 104 91 98 91H25C19 91 16 87 17 82Z" fill="#E8B26B" stroke="#C5883E" stroke-width="2"/>
+              <path d="M27 91V87M42 91V87M57 91V87M72 91V87M87 91V87" stroke="#C5883E" stroke-width="2" stroke-linecap="round"/>
+              <path d="M62 50L68 44M67 54L73 48M73 58L78 52" stroke="#5A6C82" stroke-width="2.6" stroke-linecap="round"/>
+              <circle cx="88" cy="72" r="2.2" fill="#FFFFFF"/>
+              <circle cx="94" cy="74" r="2.2" fill="#FFFFFF"/>
+              <path d="M26 65L39 63" stroke="#DCE5F0" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>`
+        },
+        {
+          id: "belt",
+          name: "暖宫带",
+          color: "#ffb5c8",
+          hint: "毛茸茸、暖烘烘的，特殊时期贴身照顾你。",
+          svg: `
+            <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 57C20 53 29 52 36 53V69C29 70 20 69 12 65C9 63.5 9 58.5 12 57Z" fill="#F9B8C9" stroke="#E07D99" stroke-width="2.2"/>
+              <path d="M108 57C100 53 91 52 84 53V69C91 70 100 69 108 65C111 63.5 111 58.5 108 57Z" fill="#F9B8C9" stroke="#E07D99" stroke-width="2.2"/>
+              <path d="M28 52C44 41 76 41 92 52C98 56 98 67 92 71C76 82 44 82 28 71C22 67 22 56 28 52Z" fill="#FFD1DF" stroke="#E07D99" stroke-width="2.6"/>
+              <path d="M33 55C46 46 74 46 87 55C91 58 91 65 87 68C74 77 46 77 33 68C29 65 29 58 33 55Z" fill="#FFE6EE"/>
+              <circle cx="60" cy="61.5" r="11" fill="#FFFFFF" stroke="#F08DA9" stroke-width="2"/>
+              <path d="M60 66.8C60 66.8 53.5 62.7 53.5 58.8C53.5 56.8 55.1 55.4 57 55.4C58.3 55.4 59.4 56.1 60 57.1C60.6 56.1 61.7 55.4 63 55.4C64.9 55.4 66.5 56.8 66.5 58.8C66.5 62.7 60 66.8 60 66.8Z" fill="#FF7396"/>
+              <path d="M46 37C45 33 48 30 47 26" stroke="#FF97B2" stroke-width="2.5" stroke-linecap="round"/>
+              <path d="M60 34C59 30 62 27 61 23" stroke="#FF97B2" stroke-width="2.5" stroke-linecap="round"/>
+              <path d="M74 37C73 33 76 30 75 26" stroke="#FF97B2" stroke-width="2.5" stroke-linecap="round"/>
+              <circle cx="38" cy="61.5" r="2.2" fill="#F08DA9"/>
+              <circle cx="82" cy="61.5" r="2.2" fill="#F08DA9"/>
+            </svg>`
+        },
+        {
+          id: "doll",
+          name: "玩偶",
+          color: "#c8beff",
+          hint: "毛茸茸、有着清澈蓝眼睛的小可爱，随时可以抱在怀里。",
+          svg: `
+            <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- Fluffy neck ruff -->
+              <path d="M35 84C35 76 46 72 60 72C74 72 85 76 85 84C88 91 82 99 72 99C67 99 63 97 60 99C57 97 53 99 48 99C38 99 32 91 35 84Z" fill="#FFFFFF" stroke="#D5C6BD" stroke-width="2.2"/>
+              <!-- Seal-point ears -->
+              <path d="M30 50L25 24C24.5 21 28 19 30.5 21L49 34L30 50Z" fill="#6F564A" stroke="#574137" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M32 43L29.5 27.5L42 35.5L32 43Z" fill="#D9B6A8"/>
+              <path d="M90 50L95 24C95.5 21 92 19 89.5 21L71 34L90 50Z" fill="#6F564A" stroke="#574137" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M88 43L90.5 27.5L78 35.5L88 43Z" fill="#D9B6A8"/>
+              <!-- Ragdoll head -->
+              <ellipse cx="60" cy="59" rx="33" ry="29" fill="#FFFBF6" stroke="#C9B7AC" stroke-width="2.4"/>
+              <!-- Seal-point mask (soft inverted V blaze) -->
+              <path d="M30 55C32 41 44 35 52 38C55 46 53 55 46 61C38 66 31 63 30 55Z" fill="#7D6255" opacity="0.88"/>
+              <path d="M90 55C88 41 76 35 68 38C65 46 67 55 74 61C82 66 89 63 90 55Z" fill="#7D6255" opacity="0.88"/>
+              <!-- Bright ice-blue eyes -->
+              <circle cx="45.5" cy="56" r="7.5" fill="#74C4FF" stroke="#3E6E9E" stroke-width="1.8"/>
+              <circle cx="45.5" cy="56" r="4.2" fill="#2A4A73"/>
+              <circle cx="43.3" cy="53.5" r="2.2" fill="#FFFFFF"/>
+              <circle cx="48" cy="58.2" r="1.1" fill="#FFFFFF"/>
+              <circle cx="74.5" cy="56" r="7.5" fill="#74C4FF" stroke="#3E6E9E" stroke-width="1.8"/>
+              <circle cx="74.5" cy="56" r="4.2" fill="#2A4A73"/>
+              <circle cx="72.3" cy="53.5" r="2.2" fill="#FFFFFF"/>
+              <circle cx="77" cy="58.2" r="1.1" fill="#FFFFFF"/>
+              <!-- Pink nose & mouth -->
+              <path d="M56.5 64.5C56.5 63.2 58 62.5 60 62.5C62 62.5 63.5 63.2 63.5 64.5C63.5 66 61.5 67.8 60 68.3C58.5 67.8 56.5 66 56.5 64.5Z" fill="#F29EB2"/>
+              <path d="M60 68.3V70.8M54.5 71.5C56.2 73.2 58.6 72.8 60 70.8C61.4 72.8 63.8 73.2 65.5 71.5" stroke="#7A5E52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- Blush & whiskers -->
+              <ellipse cx="36" cy="65.5" rx="4.2" ry="2.4" fill="#FFB3C4" opacity="0.65"/>
+              <ellipse cx="84" cy="65.5" rx="4.2" ry="2.4" fill="#FFB3C4" opacity="0.65"/>
+              <path d="M22 62L31 63.5M23 68L31.5 67.5M98 62L89 63.5M97 68L88.5 67.5" stroke="#B7A397" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>`
+        },
+        {
+          id: "scarf",
+          name: "围巾",
+          color: "#ffd099",
+          hint: "起风降温的时候绕在脖子上，柔软又挡风。",
+          svg: `
+            <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- Back tail -->
+              <rect x="64" y="54" width="22" height="44" rx="7" fill="#E39774" stroke="#B96C4B" stroke-width="2.4"/>
+              <path d="M68 98V106M73 98V106M78 98V106M83 98V106" stroke="#B96C4B" stroke-width="2.3" stroke-linecap="round"/>
+              <!-- Front hanging tail -->
+              <rect x="44" y="52" width="25" height="46" rx="8" fill="#F5B895" stroke="#B96C4B" stroke-width="2.4"/>
+              <path d="M44 68H69M44 82H69" stroke="#FFF4EB" stroke-width="3" opacity="0.8"/>
+              <path d="M53 52V98M61 52V98" stroke="#E29671" stroke-width="2.4" opacity="0.65"/>
+              <path d="M48 98V107M53.5 98V107M59 98V107M64.5 98V107" stroke="#B96C4B" stroke-width="2.3" stroke-linecap="round"/>
+              <!-- Neck wrap -->
+              <rect x="24" y="28" width="72" height="32" rx="16" fill="#F8C7A8" stroke="#B96C4B" stroke-width="2.5"/>
+              <path d="M36 28V60M52 28V60M68 28V60M84 28V60" stroke="#FFF6EE" stroke-width="3" opacity="0.78"/>
+              <path d="M25 44H95" stroke="#E08E6B" stroke-width="2.6" opacity="0.6"/>
+              <path d="M34 36C48 33 72 33 86 36" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" opacity="0.5"/>
+            </svg>`
+        },
+        {
+          id: "shanyichun",
+          name: "单依纯周边",
+          color: "#ffe896",
+          hint: "看到这颗圆滚滚的蛋，有没有立刻想到某位唱歌很好听的女生？",
+          svg: `
+            <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="creamEgg" cx="42%" cy="32%" r="68%">
+                  <stop offset="0%" stop-color="#FFFFFF"/>
+                  <stop offset="48%" stop-color="#FFF4DF"/>
+                  <stop offset="85%" stop-color="#F6DEC0"/>
+                  <stop offset="100%" stop-color="#E7C6A1"/>
+                </radialGradient>
+              </defs>
+              <ellipse cx="60" cy="99" rx="26" ry="6.5" fill="#E6D2C5" opacity="0.7"/>
+              <path d="M60 18C77 18 91 46 91 68C91 86 77.5 98 60 98C42.5 98 29 86 29 68C29 46 43 18 60 18Z" fill="url(#creamEgg)" stroke="#D9B792" stroke-width="2.4"/>
+              <ellipse cx="47" cy="43" rx="6.5" ry="13" transform="rotate(18 47 43)" fill="#FFFFFF" opacity="0.88"/>
+              <circle cx="42" cy="60" r="2.6" fill="#FFFFFF" opacity="0.75"/>
+            </svg>`
+        },
+        {
+          id: "gingerbread",
+          name: "姜饼屋",
+          color: "#f2b8a2",
+          hint: "甜甜的童话小屋，摆在桌上满满的仪式感。",
+          svg: `
+            <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- Chimney -->
+              <rect x="75" y="25" width="13" height="22" rx="3" fill="#C67B46" stroke="#8C4E24" stroke-width="2.2"/>
+              <path d="M73 25C73 22 76 20 81.5 20C87 20 90 22 90 25C90 27.5 87 28 84 28C81 28 79 27 76 28C74 28.5 73 27 73 25Z" fill="#FFFFFF" stroke="#E5D5CA" stroke-width="1.5"/>
+              <!-- House body -->
+              <path d="M26 54L60 28L94 54V96C94 98 92 100 90 100H30C28 100 26 98 26 96V54Z" fill="#D58A52" stroke="#8C4E24" stroke-width="2.5" stroke-linejoin="round"/>
+              <!-- Snow frosting roof -->
+              <path d="M18 57L60 22L102 57C104 59 103 63 99 63C95 63 94 59 90 59C86 59 85 63 81 63C77 63 76 59 72 59L60 49L48 59C44 59 43 63 39 63C35 63 34 59 30 59C26 59 25 63 21 63C17 63 16 59 18 57Z" fill="#FFFFFF" stroke="#DFCFC4" stroke-width="2.2" stroke-linejoin="round"/>
+              <!-- Candy dots on roof -->
+              <circle cx="60" cy="36" r="4" fill="#FF6F8F"/>
+              <circle cx="46" cy="46" r="3.5" fill="#6FD19D"/>
+              <circle cx="74" cy="46" r="3.5" fill="#FFD166"/>
+              <!-- Arched door -->
+              <path d="M49 100V76C49 69.5 54 65 60 65C66 65 71 69.5 71 76V100H49Z" fill="#9E5629" stroke="#FFFFFF" stroke-width="2.8"/>
+              <circle cx="66" cy="83" r="2.2" fill="#FFE082"/>
+              <!-- Windows -->
+              <circle cx="38" cy="76" r="6" fill="#FFF3C4" stroke="#FFFFFF" stroke-width="2.4"/>
+              <circle cx="82" cy="76" r="6" fill="#FFF3C4" stroke="#FFFFFF" stroke-width="2.4"/>
+              <!-- Ground frosting -->
+              <path d="M22 100H98" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
+            </svg>`
+        }
+      ];
+
+      // State
+      let state = {
+        collected: [] // array of gift ids in collected order
+      };
+      let isShaking = false;
+      let pendingGift = null; // gift currently sitting in chute or open in modal
+      let soundEnabled = true;
+      let motionEnabled = false;
+      let lastShakeAt = 0;
+      let audioCtx = null;
+
+      // DOM refs
+      const machineEl = document.getElementById("machine");
+      const ballsLayer = document.getElementById("ballsLayer");
+      const domeEmptyTip = document.getElementById("domeEmptyTip");
+      const knobPlate = document.getElementById("knobPlate");
+      const knobHandle = document.getElementById("knobHandle");
+      const remainTag = document.getElementById("remainTag");
+      const droppedCapsule = document.getElementById("droppedCapsule");
+      const shakeBtn = document.getElementById("shakeBtn");
+      const shakeHint = document.getElementById("shakeHint");
+      const shelfGrid = document.getElementById("shelfGrid");
+      const shelfCount = document.getElementById("shelfCount");
+      const completeBanner = document.getElementById("completeBanner");
+      const motionBtn = document.getElementById("motionBtn");
+      const motionText = document.getElementById("motionText");
+      const soundBtn = document.getElementById("soundBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const toastEl = document.getElementById("toast");
+
+      // Modals
+      const giftModal = document.getElementById("giftModal");
+      const flipCard = document.getElementById("flipCard");
+      const frontArt = document.getElementById("frontArt");
+      const backArt = document.getElementById("backArt");
+      const hintBox = document.getElementById("hintBox");
+      const hintBtn = document.getElementById("hintBtn");
+      const revealBtn = document.getElementById("revealBtn");
+      const revealName = document.getElementById("revealName");
+      const collectBtn = document.getElementById("collectBtn");
+
+      const resetModal = document.getElementById("resetModal");
+      const cancelResetBtn = document.getElementById("cancelResetBtn");
+      const confirmResetBtn = document.getElementById("confirmResetBtn");
+
+      // Load saved state
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.collected)) {
+              const validIds = new Set(GIFTS.map(g => g.id));
+              state.collected = [...new Set(parsed.collected.filter(id => validIds.has(id)))];
+            }
+          }
+        } catch (e) {}
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      // Toast helper
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2400);
+      }
+
+      // Web Audio gentle sounds
+      function ensureAudio() {
+        if (!soundEnabled) return null;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playRattleSound() {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        for (let i = 0; i < 6; i++) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(280 + Math.random() * 260, now + i * 0.085);
+          gain.gain.setValueAtTime(0.001, now + i * 0.085);
+          gain.gain.exponentialRampToValueAtTime(0.09, now + i * 0.085 + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.085 + 0.075);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.085);
+          osc.stop(now + i * 0.085 + 0.08);
+        }
+      }
+
+      function playPopSound() {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(360, now);
+        osc.frequency.exponentialRampToValueAtTime(720, now + 0.11);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.14, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      }
+
+      function playChimeSound() {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        const now = ctx.currentTime;
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.12, now + idx * 0.08 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.34);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.36);
+        });
+      }
+
+      // Simple Dome Ball Physics
+      const DOME_W = 234;
+      const DOME_H = 210;
+      const BALL_R = 25;
+      let ballNodes = [];
+      let animId = null;
+
+      function getRemainingGifts() {
+        return GIFTS.filter(g => !state.collected.includes(g.id));
+      }
+
+      function rebuildBalls() {
+        ballsLayer.innerHTML = "";
+        ballNodes = [];
+        const remaining = getRemainingGifts();
+        domeEmptyTip.classList.toggle("show", remaining.length === 0);
+
+        remaining.forEach((gift, idx) => {
+          const el = document.createElement("div");
+          el.className = "capsule-ball";
+          el.style.background = gift.color;
+          ballsLayer.appendChild(el);
+
+          const col = idx % 3;
+          const row = Math.floor(idx / 3);
+          ballNodes.push({
+            id: gift.id,
+            el,
+            x: 68 + col * 48 + (row % 2 ? 12 : -8) + (Math.random() * 8 - 4),
+            y: DOME_H - 36 - row * 42,
+            vx: (Math.random() - 0.5) * 0.6,
+            vy: 0,
+            rot: (Math.random() - 0.5) * 35
+          });
+        });
+      }
+
+      function exciteBalls() {
+        ballNodes.forEach(b => {
+          b.vx = (Math.random() - 0.5) * 14;
+          b.vy = -(7 + Math.random() * 9);
+        });
+      }
+
+      function tickBalls() {
+        const cx = DOME_W / 2;
+        const cy = DOME_H / 2 + 4;
+        const rx = DOME_W / 2 - BALL_R - 4;
+        const ry = DOME_H / 2 - BALL_R - 4;
+
+        for (let i = 0; i < ballNodes.length; i++) {
+          const b = ballNodes[i];
+          b.vy += 0.42; // gravity
+          b.vx *= 0.985;
+          b.vy *= 0.985;
+          b.x += b.vx;
+          b.y += b.vy;
+          b.rot += b.vx * 1.4;
+
+          // Keep inside ellipse dome
+          const nx = (b.x - cx) / rx;
+          const ny = (b.y - cy) / ry;
+          const dist = Math.hypot(nx, ny);
+          if (dist > 1) {
+            const ang = Math.atan2(ny, nx);
+            b.x = cx + Math.cos(ang) * rx;
+            b.y = cy + Math.sin(ang) * ry;
+            const normX = Math.cos(ang);
+            const normY = Math.sin(ang);
+            const dot = b.vx * normX + b.vy * normY;
+            if (dot > 0) {
+              b.vx -= 1.55 * dot * normX;
+              b.vy -= 1.55 * dot * normY;
+            }
+          }
+
+          // Floor cushion
+          if (b.y > DOME_H - BALL_R - 8) {
+            b.y = DOME_H - BALL_R - 8;
+            if (Math.abs(b.vy) > 1.2) b.vy *= -0.45;
+            else b.vy = 0;
+          }
+        }
+
+        // Ball-to-ball gentle collision
+        for (let i = 0; i < ballNodes.length; i++) {
+          for (let j = i + 1; j < ballNodes.length; j++) {
+            const a = ballNodes[i];
+            const b = ballNodes[j];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const d = Math.hypot(dx, dy) || 0.01;
+            const minD = BALL_R * 2 - 2;
+            if (d < minD) {
+              const overlap = (minD - d) * 0.5;
+              const ux = dx / d;
+              const uy = dy / d;
+              a.x -= ux * overlap;
+              a.y -= uy * overlap;
+              b.x += ux * overlap;
+              b.y += uy * overlap;
+
+              const dvx = b.vx - a.vx;
+              const dvy = b.vy - a.vy;
+              const rel = dvx * ux + dvy * uy;
+              if (rel < 0) {
+                const imp = rel * 0.65;
+                a.vx += imp * ux;
+                a.vy += imp * uy;
+                b.vx -= imp * ux;
+                b.vy -= imp * uy;
+              }
+            }
+          }
+        }
+
+        ballNodes.forEach(b => {
+          b.el.style.transform = `translate3d(${b.x - BALL_R}px, ${b.y - BALL_R}px, 0) rotate(${b.rot.toFixed(1)}deg)`;
+        });
+
+        animId = requestAnimationFrame(tickBalls);
+      }
+
+      // Shelf rendering
+      function renderShelf() {
+        shelfGrid.innerHTML = "";
+        const total = GIFTS.length;
+        const count = state.collected.length;
+        shelfCount.textContent = `${count} / ${total}`;
+        remainTag.textContent = `剩余 ${total - count} 颗`;
+
+        const allDone = count === total;
+        completeBanner.classList.toggle("show", allDone);
+
+        if (allDone) {
+          shakeBtn.disabled = true;
+          shakeBtn.textContent = "7 个礼物全部集齐啦！";
+          shakeHint.textContent = "点击下方陈列架中的礼物可以随时重温";
+        } else if (pendingGift) {
+          shakeBtn.disabled = false;
+          shakeBtn.textContent = "打开滚出的扭蛋";
+          shakeHint.textContent = "也可以直接点击出蛋口发光的扭蛋";
+        } else {
+          shakeBtn.disabled = false;
+          shakeBtn.textContent = "摇一摇出扭蛋";
+          shakeHint.textContent = motionEnabled
+            ? "摇一摇已开启，用力晃动手机即可抽奖"
+            : "点击按钮、旋钮，或开启左上角后晃动手机";
+        }
+
+        for (let i = 0; i < total; i++) {
+          const slot = document.createElement("div");
+          const giftId = state.collected[i];
+          if (giftId) {
+            const gift = GIFTS.find(g => g.id === giftId);
+            slot.className = "shelf-slot unlocked";
+            slot.innerHTML = `<div class="slot-icon">${gift.svg}</div><div class="slot-name">${gift.name}</div>`;
+            slot.addEventListener("click", () => openReviewModal(gift));
+          } else {
+            slot.className = "shelf-slot";
+            slot.innerHTML = `<span class="slot-q">?</span>`;
+          }
+          shelfGrid.appendChild(slot);
+        }
+      }
+
+      // Confetti
+      const confettiCanvas = document.getElementById("confetti-canvas");
+      const cCtx = confettiCanvas.getContext("2d");
+      let confettiPieces = [];
+      let confettiRunning = false;
+
+      function resizeConfetti() {
+        confettiCanvas.width = window.innerWidth * window.devicePixelRatio;
+        confettiCanvas.height = window.innerHeight * window.devicePixelRatio;
+        cCtx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+      }
+      window.addEventListener("resize", resizeConfetti);
+      resizeConfetti();
+
+      function launchConfetti(amount = 65) {
+        const colors = ["#ff7e9d", "#ffd166", "#7fd8be", "#a7d8ff", "#c8beff", "#ff9b85"];
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        for (let i = 0; i < amount; i++) {
+          confettiPieces.push({
+            x: w * (0.2 + Math.random() * 0.6),
+            y: h * 0.42 + (Math.random() - 0.5) * 60,
+            vx: (Math.random() - 0.5) * 11,
+            vy: -(5 + Math.random() * 9),
+            size: 6 + Math.random() * 6,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            rot: Math.random() * 360,
+            vrot: (Math.random() - 0.5) * 14,
+            life: 1
+          });
+        }
+        if (!confettiRunning) {
+          confettiRunning = true;
+          requestAnimationFrame(drawConfetti);
+        }
+      }
+
+      function drawConfetti() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        cCtx.clearRect(0, 0, w, h);
+
+        confettiPieces = confettiPieces.filter(p => p.life > 0 && p.y < h + 30);
+        confettiPieces.forEach(p => {
+          p.vy += 0.25;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vrot;
+          p.life -= 0.012;
+
+          cCtx.save();
+          cCtx.globalAlpha = Math.max(0, p.life);
+          cCtx.translate(p.x, p.y);
+          cCtx.rotate((p.rot * Math.PI) / 180);
+          cCtx.fillStyle = p.color;
+          cCtx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.62);
+          cCtx.restore();
+        });
+
+        if (confettiPieces.length > 0) {
+          requestAnimationFrame(drawConfetti);
+        } else {
+          confettiRunning = false;
+          cCtx.clearRect(0, 0, w, h);
+        }
+      }
+
+      // Draw logic
+      function triggerShake() {
+        if (isShaking) return;
+        if (giftModal.classList.contains("open") || resetModal.classList.contains("open")) return;
+
+        // If a capsule is already waiting in the chute, open it directly
+        if (pendingGift) {
+          openGuessModal(pendingGift);
+          return;
+        }
+
+        const remaining = getRemainingGifts();
+        if (remaining.length === 0) return;
+
+        isShaking = true;
+        shakeBtn.disabled = true;
+        playRattleSound();
+
+        machineEl.classList.remove("shaking");
+        void machineEl.offsetWidth;
+        machineEl.classList.add("shaking");
+
+        knobHandle.classList.add("spin");
+        exciteBalls();
+
+        setTimeout(() => {
+          exciteBalls();
+        }, 220);
+
+        setTimeout(() => {
+          const picked = remaining[Math.floor(Math.random() * remaining.length)];
+          pendingGift = picked;
+
+          // Drop glowing capsule in chute
+          droppedCapsule.style.background = picked.color;
+          droppedCapsule.classList.remove("show");
+          void droppedCapsule.offsetWidth;
+          droppedCapsule.classList.add("show");
+          playPopSound();
+
+          knobHandle.classList.remove("spin");
+          machineEl.classList.remove("shaking");
+          isShaking = false;
+          renderShelf();
+
+          // Auto open guess modal shortly after capsule lands
+          setTimeout(() => {
+            if (pendingGift && !giftModal.classList.contains("open")) {
+              openGuessModal(pendingGift);
+            }
+          }, 580);
+        }, 720);
+      }
+
+      let modalMode = "guess"; // "guess" | "review"
+      let activeModalGift = null;
+
+      function openGuessModal(gift) {
+        modalMode = "guess";
+        activeModalGift = gift;
+        frontArt.innerHTML = gift.svg;
+        backArt.innerHTML = gift.svg;
+        revealName.textContent = gift.name;
+        hintBox.textContent = gift.hint;
+        hintBox.classList.remove("show");
+        hintBtn.style.display = "block";
+        collectBtn.textContent = "收进陈列架";
+
+        flipCard.classList.remove("flipped");
+        giftModal.classList.add("open");
+        giftModal.setAttribute("aria-hidden", "false");
+      }
+
+      function openReviewModal(gift) {
+        modalMode = "review";
+        activeModalGift = gift;
+        frontArt.innerHTML = gift.svg;
+        backArt.innerHTML = gift.svg;
+        revealName.textContent = gift.name;
+        collectBtn.textContent = "关闭";
+
+        flipCard.classList.add("flipped");
+        giftModal.classList.add("open");
+        giftModal.setAttribute("aria-hidden", "false");
+      }
+
+      function closeGiftModal() {
+        giftModal.classList.remove("open");
+        giftModal.setAttribute("aria-hidden", "true");
+      }
+
+      // Modal actions
+      hintBtn.addEventListener("click", () => {
+        playPopSound();
+        hintBox.classList.add("show");
+        hintBtn.style.display = "none";
+      });
+
+      revealBtn.addEventListener("click", () => {
+        flipCard.classList.add("flipped");
+        playChimeSound();
+        launchConfetti(60);
+      });
+
+      collectBtn.addEventListener("click", () => {
+        closeGiftModal();
+        if (modalMode === "guess" && activeModalGift) {
+          if (!state.collected.includes(activeModalGift.id)) {
+            state.collected.push(activeModalGift.id);
+            saveState();
+          }
+          pendingGift = null;
+          droppedCapsule.classList.remove("show");
+          rebuildBalls();
+          renderShelf();
+
+          if (state.collected.length === GIFTS.length) {
+            setTimeout(() => {
+              playChimeSound();
+              launchConfetti(110);
+            }, 220);
+          }
+        }
+      });
+
+      // Click outside modal to close in review mode only
+      giftModal.addEventListener("click", (e) => {
+        if (e.target === giftModal && modalMode === "review") {
+          closeGiftModal();
+        }
+      });
+
+      // Machine controls
+      shakeBtn.addEventListener("click", triggerShake);
+      knobPlate.addEventListener("click", triggerShake);
+      droppedCapsule.addEventListener("click", () => {
+        if (pendingGift) openGuessModal(pendingGift);
+      });
+
+      // Sound toggle
+      soundBtn.addEventListener("click", () => {
+        soundEnabled = !soundEnabled;
+        soundBtn.textContent = soundEnabled ? "🔊" : "🔇";
+        showToast(soundEnabled ? "已开启音效" : "已静音");
+      });
+
+      // Reset with confirmation
+      resetBtn.addEventListener("click", () => {
+        resetModal.classList.add("open");
+        resetModal.setAttribute("aria-hidden", "false");
+      });
+
+      cancelResetBtn.addEventListener("click", () => {
+        resetModal.classList.remove("open");
+        resetModal.setAttribute("aria-hidden", "true");
+      });
+
+      resetModal.addEventListener("click", (e) => {
+        if (e.target === resetModal) {
+          resetModal.classList.remove("open");
+          resetModal.setAttribute("aria-hidden", "true");
+        }
+      });
+
+      confirmResetBtn.addEventListener("click", () => {
+        state.collected = [];
+        pendingGift = null;
+        saveState();
+        droppedCapsule.classList.remove("show");
+        resetModal.classList.remove("open");
+        resetModal.setAttribute("aria-hidden", "true");
+        rebuildBalls();
+        renderShelf();
+        showToast("已重置，7 颗扭蛋重新就位");
+      });
+
+      // DeviceMotion Shake support (iOS & Android)
+      function onDeviceMotion(e) {
+        if (!motionEnabled) return;
+        const acc = e.accelerationIncludingGravity || e.acceleration;
+        if (!acc) return;
+        const x = acc.x || 0;
+        const y = acc.y || 0;
+        const z = acc.z || 0;
+        const total = Math.sqrt(x * x + y * y + z * z);
+        const now = Date.now();
+        // Gravity is ~9.8; strong shake typically exceeds 21
+        if (total > 21 && now - lastShakeAt > 1400) {
+          lastShakeAt = now;
+          triggerShake();
+        }
+      }
+
+      async function toggleMotion() {
+        if (motionEnabled) {
+          motionEnabled = false;
+          window.removeEventListener("devicemotion", onDeviceMotion);
+          motionBtn.classList.remove("active");
+          motionText.textContent = "开启摇一摇";
+          renderShelf();
+          showToast("已关闭手机摇一摇");
+          return;
+        }
+
+        if (typeof window.DeviceMotionEvent === "undefined") {
+          showToast("当前设备不支持摇一摇，直接点按钮就好");
+          return;
+        }
+
+        if (!window.isSecureContext && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+          showToast("摇一摇需要 HTTPS 网址打开，先用按钮玩吧");
+          return;
+        }
+
+        try {
+          if (typeof DeviceMotionEvent.requestPermission === "function") {
+            const res = await DeviceMotionEvent.requestPermission();
+            if (res !== "granted") {
+              showToast("未获得运动传感器权限，可点击按钮游玩");
+              return;
+            }
+          }
+          motionEnabled = true;
+          window.addEventListener("devicemotion", onDeviceMotion);
+          motionBtn.classList.add("active");
+          motionText.textContent = "摇一摇已开";
+          renderShelf();
+          showToast("摇一摇已开启，晃晃手机试试！");
+        } catch (err) {
+          showToast("无法启用摇一摇，直接点击按钮即可");
+        }
+      }
+
+      motionBtn.addEventListener("click", toggleMotion);
+
+      // Init
+      loadState();
+      rebuildBalls();
+      renderShelf();
+      tickBalls();
+    })();
+  </script>
+</body>
+</html>
